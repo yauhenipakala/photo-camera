@@ -172,6 +172,26 @@ select {
   box-shadow: var(--shadow);
 }
 
+.viewfinder:fullscreen,
+.viewfinder:-webkit-full-screen,
+.viewfinder.is-fullscreen {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+  box-shadow: none;
+  background: #000;
+}
+
+.viewfinder.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  width: 100vw;
+  height: 100dvh;
+  margin: 0;
+}
+
 #video {
   display: block;
   width: 100%;
@@ -179,9 +199,15 @@ select {
   object-fit: contain;
 }
 
+.viewfinder:fullscreen #video,
+.viewfinder:-webkit-full-screen #video,
+.viewfinder.is-fullscreen #video,
+#video:fullscreen,
 #video:-webkit-full-screen {
   width: 100%;
   height: 100%;
+  max-height: none;
+  aspect-ratio: auto;
 }
 
 #video::-webkit-media-controls {

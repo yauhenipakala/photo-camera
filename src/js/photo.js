@@ -9,6 +9,7 @@ import { applyPixelFilter, canvasFilterSupported, cssFilter } from './filters.js
   var width = 1280,
     height = 720,
     video = _d.querySelector('#video'),
+    viewfinder = _d.querySelector('.viewfinder'),
     capture = _d.querySelector('#capture'),
     canvas = _d.querySelector('#canvas'),
     sources = _d.querySelector('#sources'),
@@ -89,14 +90,17 @@ import { applyPixelFilter, canvasFilterSupported, cssFilter } from './filters.js
     }
   }
 
-  function playStream(stream) {
-    _stream = stream;
-
+  function applyMirroring() {
     if (isMirroringEnabled) {
       video.style.transform = 'none';
     } else {
       video.style.transform = videoStyleTransform;
     }
+  }
+
+  function playStream(stream) {
+    _stream = stream;
+    applyMirroring();
 
     video.srcObject = stream;
     video.onloadedmetadata = function () {
@@ -241,17 +245,64 @@ import { applyPixelFilter, canvasFilterSupported, cssFilter } from './filters.js
     }
   }
 
-  function toggleFullScreen() {
-    if (!_d.fullscreenElement) {
-      video.requestFullscreen().catch(err => {
-        var errorMessage = 'Error attempting to enable fullscreen mode: ' + err.message + ' ' + err.name;
-        console.log(err);
-        log(errorMessage);
-      });
-    } else {
-      if (_d.exitFullscreen) {
-        _d.exitFullscreen();
+  function getFullscreenElement() {
+    return _d.fullscreenElement ||
+      _d.webkitFullscreenElement ||
+      _d.mozFullScreenElement ||
+      _d.msFullscreenElement ||
+      null;
+  }
+
+  function exitFullScreen() {
+    var exit = _d.exitFullscreen ||
+      _d.webkitExitFullscreen ||
+      _d.mozCancelFullScreen ||
+      _d.msExitFullscreen;
+
+    if (exit) {
+      var result = exit.call(_d);
+      if (result && typeof result.catch === 'function') {
+        result.catch(function (err) {
+          console.log(err);
+          log('Error attempting to exit fullscreen mode: ' + err.message + ' ' + err.name);
+        });
       }
+    }
+  }
+
+  function toggleFullScreen() {
+    // Fullscreen the viewfinder container instead of <video> so mirroring
+    // (CSS transform) and filters stay applied in fullscreen on all browsers.
+    if (getFullscreenElement()) {
+      exitFullScreen();
+      return;
+    }
+
+    if (viewfinder.classList.contains('is-fullscreen')) {
+      viewfinder.classList.remove('is-fullscreen');
+      return;
+    }
+
+    var request = viewfinder.requestFullscreen ||
+      viewfinder.webkitRequestFullscreen ||
+      viewfinder.mozRequestFullScreen ||
+      viewfinder.msRequestFullscreen;
+
+    if (!request) {
+      // Fallback for mobile browsers (e.g. iOS Safari) where element fullscreen is unsupported.
+      viewfinder.classList.add('is-fullscreen');
+      return;
+    }
+
+    try {
+      var result = request.call(viewfinder);
+      if (result && typeof result.catch === 'function') {
+        result.catch(function () {
+          viewfinder.classList.add('is-fullscreen');
+        });
+      }
+    } catch (err) {
+      viewfinder.classList.add('is-fullscreen');
     }
   }
 
@@ -303,12 +354,24 @@ import { applyPixelFilter, canvasFilterSupported, cssFilter } from './filters.js
 
   mirroring.addEventListener('change', function (e) {
     isMirroringEnabled = e.target.checked;
-    start();
-    e.preventDefault();
+    applyMirroring();
   });
 
+  viewfinder.addEventListener('dblclick', function () {
+    toggleFullScreen();
+  }, false);
+
   _d.addEventListener('keydown', function (e) {
-    if (e.keyCode === 13) {
+    if (e.key === 'Escape' && viewfinder.classList.contains('is-fullscreen')) {
+      viewfinder.classList.remove('is-fullscreen');
+      return;
+    }
+
+    if (e.key === 'Enter') {
+      var tag = e.target && e.target.tagName;
+      if (tag === 'BUTTON' || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'A') {
+        return;
+      }
       toggleFullScreen();
     }
   }, false);
